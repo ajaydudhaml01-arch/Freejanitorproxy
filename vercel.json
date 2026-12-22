@@ -1,5 +1,10 @@
 {
     "version": 2,
+    "functions": {
+        "api/**/*.js": {
+            "maxDuration": 60
+        }
+    },
     "headers": [
         {
             "source": "/(.*)",
@@ -39,17 +44,14 @@
             ]
         }
     ],
-    "builds": [
-        { "src": "api/v1/chat/completions.js", "use": "@vercel/node" },
-        { "src": "api/v1/models.js", "use": "@vercel/node" },
-        { "src": "showcase.mp4", "use": "@vercel/static" },
-        { "src": "logo.jpg", "use": "@vercel/static" },
-        { "src": "index.html", "use": "@vercel/static" },
-        { "src": "guide.html", "use": "@vercel/static" }
-    ],
     "routes": [
         { "src": "/v1/chat/completions", "dest": "/api/v1/chat/completions.js" },
+        { "src": "/chat/completions", "dest": "/api/v1/chat/completions.js" },
         { "src": "/v1/models", "dest": "/api/v1/models.js" },
+        { "src": "/models", "dest": "/api/v1/models.js" },
+        { "src": "/v1", "dest": "/api/health.js" },
+        { "src": "/health", "dest": "/api/health.js" },
+        { "src": "/healthz", "dest": "/api/health.js" },
         { "src": "/showcase.mp4", "dest": "/showcase.mp4" },
         { "src": "/logo.jpg", "dest": "/logo.jpg" },
         { "src": "/guide", "dest": "/guide.html" },

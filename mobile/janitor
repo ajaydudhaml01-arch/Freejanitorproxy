@@ -1,0 +1,398 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# JanitorAI on-phone control script (Termux).
+#
+# Installed by janitor-mobile.sh. It runs the OpenCode free-model adapter,
+# the Janitor proxy and a Cloudflare tunnel, all on the phone.
+#
+# Commands:
+#   janitor start | stop | restart | status | url | settings
+#   janitor login | logout
+#   janitor logs [adapter|proxy|tunnel]
+
+set -u
+
+JANITOR_HOME="${JANITOR_HOME:-$HOME/.janitor}"
+APP_DIR="$JANITOR_HOME/app"
+LOG_DIR="$JANITOR_HOME/logs"
+RUN_DIR="$JANITOR_HOME/run"
+CONF="$JANITOR_HOME/config"
+URL_FILE="$JANITOR_HOME/url"
+
+mkdir -p "$APP_DIR" "$LOG_DIR" "$RUN_DIR"
+
+if [ -f "$CONF" ]; then
+    # shellcheck disable=SC1090
+    . "$CONF"
+fi
+
+MODEL="${JANITOR_MODEL:-deepseek-v4.1-flash-free}"
+PORT="${JANITOR_PORT:-3000}"
+ADAPTER_PORT="${JANITOR_ADAPTER_PORT:-3100}"
+KEY="${JANITOR_KEY:-}"
+CLI_ARGS="${JANITOR_CLI_ARGS:---standalone}"
+# The local adapter needs no upstream key.
+ALLOW_NO_KEY="${JANITOR_ALLOW_NO_KEY:-1}"
+# Adult content is allowed by default. Set 1 to enable the SFW filter.
+NSFW_FILTER="${JANITOR_NSFW_FILTER:-0}"
+# Retry a meta refusal on the same model; never switch models.
+REFUSAL_RETRY="${JANITOR_REFUSAL_RETRY:-1}"
+# Optional TokenReply-quality mode. Set JANITOR_TOKENREPLY_KEY in
+# ~/.janitor/config to send JanitorAI's native messages and sampling settings
+# directly to TokenReply's free DeepSeek model (same model ID by default)
+# instead of the local OpenCode adapter. Empty = local OpenCode adapter.
+TOKENREPLY_KEY="${JANITOR_TOKENREPLY_KEY:-}"
+TOKENREPLY_MODEL="${JANITOR_TOKENREPLY_MODEL:-deepseek-v4.1-flash-free}"
+TOKENREPLY_URL="${JANITOR_TOKENREPLY_URL:-https://api.tokenreply.com/v1/chat/completions}"
+
+tokenreply_enabled() {
+    [ -n "$TOKENREPLY_KEY" ]
+}
+
+is_running() {
+    local pidfile="$1" pid
+    [ -f "$pidfile" ] || return 1
+    pid=$(cat "$pidfile" 2>/dev/null) || return 1
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+find_opencode() {
+    local cand
+    if [ -n "${JANITOR_OPENCODE_BIN:-}" ] && [ -x "$JANITOR_OPENCODE_BIN" ] \
+        && "$JANITOR_OPENCODE_BIN" --version >/dev/null 2>&1; then
+        printf '%s\n' "$JANITOR_OPENCODE_BIN"
+        return 0
+    fi
+    for cand in opencode-termux opencode; do
+        if command -v "$cand" >/dev/null 2>&1 && "$cand" --version >/dev/null 2>&1; then
+            command -v "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+stop_quiet() {
+    local name pidfile
+    for name in tunnel proxy adapter; do
+        pidfile="$RUN_DIR/$name.pid"
+        if is_running "$pidfile"; then
+            kill "$(cat "$pidfile")" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6; do
+                is_running "$pidfile" || break
+                sleep 0.5
+            done
+            if is_running "$pidfile"; then
+                kill -9 "$(cat "$pidfile")" 2>/dev/null || true
+            fi
+        fi
+        rm -f "$pidfile"
+    done
+    rm -f "$URL_FILE"
+    if command -v termux-wake-unlock >/dev/null 2>&1; then
+        termux-wake-unlock 2>/dev/null || true
+    fi
+}
+
+# Lists every model id the running proxy exposes (free ids + mythomax when
+# configured), read live from /v1/models instead of hardcoding one name.
+print_models() {
+    local json ids
+    if ! json=$(curl -fsS "http://127.0.0.1:$PORT/v1/models" 2>/dev/null); then
+        echo "Models    : (proxy not running)"
+        return 0
+    fi
+    ids=$(printf '%s' "$json" | grep -o '"id":"[^"]*"' | sed 's/"id":"//; s/"$//')
+    if [ -z "$ids" ]; then
+        echo "Models    : (none listed)"
+        return 0
+    fi
+    echo "Models    :"
+    printf '%s\n' "$ids" | sed 's/^/  - /'
+}
+
+print_settings() {
+    local base
+    base=$(cat "$URL_FILE" 2>/dev/null || true)
+    if [ -n "$base" ]; then
+        echo "Proxy URL : $base/v1/chat/completions"
+    else
+        echo "Proxy URL : (not running - start with: janitor start)"
+    fi
+    if tokenreply_enabled; then
+        echo "Model     : $TOKENREPLY_MODEL"
+        echo "Upstream  : TokenReply direct (same DeepSeek model)"
+        echo "API key   : $KEY"
+        echo "NSFW filter: off (direct TokenReply)"
+        echo "Refusal retry: off (direct TokenReply)"
+        return 0
+    fi
+    echo "Model     : $MODEL"
+    echo "Upstream  : OpenCode local adapter"
+    echo "API key   : $KEY"
+    if [ "$NSFW_FILTER" = "0" ]; then
+        echo "NSFW filter: off"
+    else
+        echo "NSFW filter: on"
+    fi
+    if [ "$REFUSAL_RETRY" = "0" ]; then
+        echo "Refusal retry: off"
+    else
+        echo "Refusal retry: on (same model)"
+    fi
+}
+
+account_ready() {
+    local oc_bin
+    oc_bin=$(find_opencode) || return 1
+    "$oc_bin" auth list 2>/dev/null | grep -qi 'opencode'
+}
+
+login() {
+    local oc_bin
+    oc_bin=$(find_opencode) || {
+        echo "OpenCode is missing. Run the installer again." >&2
+        return 1
+    }
+
+    echo "Connecting this phone to your OpenCode account."
+    echo "A URL and a short code will appear below. Open the URL in Chrome,"
+    echo "sign in, approve the code, then come back here."
+    echo ""
+
+    if ! "$oc_bin" auth login opencode --method device; then
+        echo ""
+        echo "Trying the interactive login instead..."
+        "$oc_bin" auth login opencode || "$oc_bin" auth login
+    fi
+
+    echo ""
+    if account_ready; then
+        echo "OpenCode account connected. Free models are ready."
+    else
+        echo "Login finished. If requests still fail, run: janitor login"
+    fi
+}
+
+logout() {
+    local oc_bin
+    oc_bin=$(find_opencode) || return 1
+    "$oc_bin" auth logout opencode 2>/dev/null || "$oc_bin" auth logout
+}
+
+start() {
+    local oc_bin public ready upstream_url upstream_key upstream_allow_no_key default_model forward_extra_params
+
+    if is_running "$RUN_DIR/proxy.pid" && curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+        echo "Already running."
+        status
+        return 0
+    fi
+
+    command -v node >/dev/null 2>&1 || {
+        echo "Node.js is missing. Run the installer again." >&2
+        return 1
+    }
+    command -v cloudflared >/dev/null 2>&1 || {
+        echo "cloudflared is missing. Run the installer again." >&2
+        return 1
+    }
+
+    if tokenreply_enabled; then
+        upstream_url="$TOKENREPLY_URL"
+        upstream_key="$TOKENREPLY_KEY"
+        upstream_allow_no_key=0
+        default_model="$TOKENREPLY_MODEL"
+        forward_extra_params=1
+    else
+        oc_bin=$(find_opencode) || {
+            echo "OpenCode is missing. Run the installer again." >&2
+            return 1
+        }
+
+        if ! account_ready; then
+            echo "Note: no OpenCode account is connected yet."
+            echo "      Run 'janitor login' once, or free-model requests may fail."
+            echo ""
+        fi
+
+        upstream_url="http://127.0.0.1:$ADAPTER_PORT/v1/chat/completions"
+        upstream_key=""
+        upstream_allow_no_key="$ALLOW_NO_KEY"
+        default_model="$MODEL"
+        forward_extra_params="${JANITOR_FORWARD_EXTRA_PARAMS:-0}"
+    fi
+
+    stop_quiet
+
+    if command -v termux-wake-lock >/dev/null 2>&1; then
+        termux-wake-lock 2>/dev/null || true
+    fi
+
+    : > "$LOG_DIR/adapter.log"
+    : > "$LOG_DIR/proxy.log"
+    : > "$LOG_DIR/tunnel.log"
+
+    if ! tokenreply_enabled; then
+        OPENCODE_MODE=cli \
+        OPENCODE_CLI="$oc_bin" \
+        OPENCODE_CLI_EXTRA_ARGS="$CLI_ARGS" \
+        OPENCODE_LOCAL_MODEL="$MODEL" \
+        OPENCODE_ADAPTER_PORT="$ADAPTER_PORT" \
+        OPENCODE_LOCAL_TIMEOUT_MS="${JANITOR_TIMEOUT_MS:-240000}" \
+        NSFW_FILTER="$NSFW_FILTER" \
+        OPENCODE_REFUSAL_RETRY="$REFUSAL_RETRY" \
+            nohup node "$APP_DIR/scripts/opencode-local-adapter.mjs" >> "$LOG_DIR/adapter.log" 2>&1 &
+        echo $! > "$RUN_DIR/adapter.pid"
+    fi
+
+    (
+        cd "$APP_DIR" || exit 1
+        PORT="$PORT" \
+        OPENCODE_URL="$upstream_url" \
+        OPENCODE_API_KEY="$upstream_key" \
+        UPSTREAM_API_KEY="$upstream_key" \
+        DEFAULT_MODEL="$default_model" \
+        MAX_INPUT_CHARS=0 \
+        CONTEXT_LIMIT="${JANITOR_CONTEXT_LIMIT:-200000}" \
+        MAX_TOKENS=8192 \
+        MAX_TOKENS_CAP=32768 \
+        FORWARD_EXTRA_PARAMS="$forward_extra_params" \
+        UPSTREAM_TIMEOUT_MS="${JANITOR_UPSTREAM_TIMEOUT_MS:-300000}" \
+        STREAM_IDLE_TIMEOUT_MS="${JANITOR_STREAM_IDLE_TIMEOUT_MS:-300000}" \
+        ALLOW_NO_KEY="$upstream_allow_no_key" \
+        PROXY_ACCESS_KEY="$KEY" \
+            nohup node "$APP_DIR/server.mjs" >> "$LOG_DIR/proxy.log" 2>&1 &
+        echo $! > "$RUN_DIR/proxy.pid"
+    )
+
+    if ! tokenreply_enabled; then
+        ready=0
+        for _ in $(seq 1 20); do
+            if curl -fsS "http://127.0.0.1:$ADAPTER_PORT/health" >/dev/null 2>&1; then
+                ready=1
+                break
+            fi
+            sleep 0.5
+        done
+        if [ "$ready" -ne 1 ]; then
+            echo "The adapter failed to start. Recent log:" >&2
+            tail -n 15 "$LOG_DIR/adapter.log" >&2
+            stop_quiet
+            return 1
+        fi
+    fi
+
+    ready=0
+    for _ in $(seq 1 20); do
+        if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+            ready=1
+            break
+        fi
+        sleep 0.5
+    done
+    if [ "$ready" -ne 1 ]; then
+        echo "The proxy failed to start. Recent log:" >&2
+        tail -n 15 "$LOG_DIR/proxy.log" >&2
+        stop_quiet
+        return 1
+    fi
+
+    public=""
+    if [ -n "${JANITOR_TUNNEL_TOKEN:-}" ]; then
+        nohup cloudflared tunnel --no-autoupdate run --token "$JANITOR_TUNNEL_TOKEN" >> "$LOG_DIR/tunnel.log" 2>&1 &
+        echo $! > "$RUN_DIR/tunnel.pid"
+        public="${JANITOR_PUBLIC_URL:-}"
+    else
+        nohup cloudflared tunnel --url "http://127.0.0.1:$PORT" --no-autoupdate >> "$LOG_DIR/tunnel.log" 2>&1 &
+        echo $! > "$RUN_DIR/tunnel.pid"
+    fi
+
+    if [ -z "$public" ]; then
+        for _ in $(seq 1 60); do
+            public=$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG_DIR/tunnel.log" | head -n 1 || true)
+            [ -n "$public" ] && break
+            sleep 1
+        done
+    fi
+    printf '%s\n' "$public" > "$URL_FILE"
+
+    echo ""
+    echo "JanitorAI proxy is running"
+    echo "--------------------------"
+    print_settings
+    echo ""
+    print_models
+    echo ""
+    echo "Local     : http://127.0.0.1:$PORT"
+    echo ""
+    if [ -z "$public" ]; then
+        echo "The tunnel URL is not ready yet. Check: janitor logs tunnel"
+    fi
+    echo "Keep Termux running. Stop with: janitor stop"
+
+    if command -v termux-notification >/dev/null 2>&1 && [ -n "$public" ]; then
+        termux-notification --title "JanitorAI proxy ready" --content "$public" 2>/dev/null || true
+    fi
+}
+
+stop() {
+    stop_quiet
+    echo "JanitorAI proxy stopped."
+}
+
+status() {
+    local name state
+    echo "JanitorAI proxy status"
+    echo "----------------------"
+    print_settings
+    for name in adapter proxy tunnel; do
+        if is_running "$RUN_DIR/$name.pid"; then
+            state="running"
+        else
+            state="stopped"
+        fi
+        printf '  %-7s : %s\n' "$name" "$state"
+    done
+    if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+        echo "Health    : ok"
+    else
+        echo "Health    : unreachable"
+    fi
+}
+
+logs() {
+    local name="${1:-adapter}" file
+    case "$name" in
+        adapter|proxy|tunnel) ;;
+        *) echo "Use: janitor logs adapter|proxy|tunnel" >&2; return 1 ;;
+    esac
+    file="$LOG_DIR/$name.log"
+    [ -f "$file" ] || {
+        echo "No log at $file" >&2
+        return 1
+    }
+    tail -n 100 "$file"
+}
+
+case "${1:-start}" in
+    start) start ;;
+    stop) stop ;;
+    restart)
+        stop_quiet
+        start
+        ;;
+    status) status ;;
+    url) cat "$URL_FILE" 2>/dev/null || echo "not running" ;;
+    settings) print_settings; echo ""; print_models ;;
+    models) print_models ;;
+    login) login ;;
+    logout) logout ;;
+    logs)
+        shift
+        logs "${1:-adapter}"
+        ;;
+    *)
+        echo "Usage: janitor start|stop|restart|status|url|settings|models|login|logout|logs [adapter|proxy|tunnel]"
+        exit 1
+        ;;
+esac

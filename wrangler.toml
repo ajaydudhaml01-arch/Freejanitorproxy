@@ -1,0 +1,10 @@
+name = "opencode-janitor-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Secrets and plain vars can be configured with:
+#   npx wrangler secret put OPENCODE_KEY_1
+# or in the Cloudflare dashboard.
+
+[observability]
+enabled = true

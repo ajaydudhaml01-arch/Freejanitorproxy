@@ -260,16 +260,13 @@
         <a href="/" class="back">← Back to home</a>
 
         <section>
-            <h2>Proxy URLs</h2>
-            <p>Use one of these URLs as your custom model endpoint:</p>
+            <h2>Proxy URL</h2>
+            <p>Use the domain where you deployed this proxy:</p>
 
-            <h3>Vercel (direct)</h3>
-            <div class="block">https://janitor-pi.vercel.app/v1</div>
+            <h3>JanitorAI field (full endpoint)</h3>
+            <div class="block">https://YOUR-PROXY-DOMAIN/v1/chat/completions</div>
 
-            <h3>Cloudflare Worker (recommended)</h3>
-            <div class="block">https://janitor-pi.mochibun.workers.dev/v1</div>
-
-            <p style="margin-top: 12px;">The Worker URL is recommended for JanitorAI because it bypasses Content Security Policy restrictions.</p>
+            <p style="margin-top: 12px;">A bare <code>https://YOUR-PROXY-DOMAIN/v1</code> also works if Janitor appends <code>/chat/completions</code> itself. The proxy accepts both forms, plus the accidental doubled <code>/chat/completions/chat/completions</code>.</p>
         </section>
 
         <section>
@@ -277,79 +274,179 @@
 
             <div class="step">
                 <div class="step-num">1</div>
-                <div class="step-text">Open JanitorAI and go to <strong>Settings</strong> → <strong>API</strong></div>
+                <div class="step-text">Open a chat, click the <strong>gear icon</strong> → <strong>API Settings</strong> → <strong>Proxy</strong> → <strong>Add Configuration</strong></div>
             </div>
 
             <div class="step">
                 <div class="step-num">2</div>
-                <div class="step-text">Select <strong>Custom</strong> as the API provider</div>
+                <div class="step-text"><strong>Config Name:</strong> anything, e.g. <code>opencode</code></div>
             </div>
 
             <div class="step">
                 <div class="step-num">3</div>
-                <div class="step-text">Paste the proxy URL:
-                    <div class="block">https://janitor-pi.mochibun.workers.dev/v1</div>
+                <div class="step-text"><strong>Model Name:</strong> <code>deepseek-v4.1-flash-free</code> for the default OpenCode free setup. Any exact id from <code>GET /v1/models</code> works; display names will not.</div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">4</div>
+                <div class="step-text"><strong>Proxy URL:</strong>
+                    <div class="block">https://YOUR-PROXY-DOMAIN/v1/chat/completions</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">5</div>
+                <div class="step-text"><strong>API Key:</strong> the value of <code>PROXY_ACCESS_KEY</code> if the operator set one; otherwise any non-empty string</div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">6</div>
+                <div class="step-text">Save, refresh JanitorAI, select the configuration, and send a test message. The character must be marked <strong>proxy allowed</strong>.</div>
+            </div>
+        </section>
+
+        <section>
+            <h2>Run it on your phone</h2>
+            <p>The whole proxy can run on an Android phone, so the laptop can stay off. It uses OpenCode's free models through the native Termux build and includes the proxy and the Cloudflare tunnel.</p>
+
+            <div class="step">
+                <div class="step-num">1</div>
+                <div class="step-text">Install <strong>Termux from F-Droid</strong> (not the Play Store) on an arm64 phone.</div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">2</div>
+                <div class="step-text">In Termux, download the installer and run it (download first so a dropped connection cannot run a partial file):
+                    <div class="block">curl -fL --retry 3 -o ~/janitor-install.sh https://YOUR-PROXY-DOMAIN/install.sh
+wc -c ~/janitor-install.sh
+bash ~/janitor-install.sh</div>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">3</div>
+                <div class="step-text">Connect the phone to your OpenCode account once, then start it:
+                    <div class="block">janitor login
+janitor start
+janitor settings</div>
                 </div>
             </div>
 
             <div class="step">
                 <div class="step-num">4</div>
-                <div class="step-text">Enter any string as the API key (e.g. <code>free</code>) — it's not validated</div>
+                <div class="step-text">Paste the printed Proxy URL, model and API key into JanitorAI. Quick-tunnel URLs change on every start; <code>janitor url</code> shows the current one.</div>
             </div>
 
-            <div class="step">
-                <div class="step-num">5</div>
-                <div class="step-text">Select a model and start chatting</div>
-            </div>
+            <p>Termux:Widget shortcuts are installed for one-tap start/stop. Full instructions: <code>mobile/README.md</code>.</p>
+        </section>
+
+        <section>
+            <h2>Full Context and Adaptive Replies</h2>
+            <p>The proxy forwards the character card, persona, chat history and Janitor sampling settings (temperature, top_p, max_tokens, stop, penalties and seed; optionally top_k, repetition_penalty and min_p). Whether the <em>whole</em> prompt arrives depends on the backend's limits, not on Janitor.</p>
+
+            <h3>Operator checklist</h3>
+            <ul>
+                <li><code>MAX_INPUT_CHARS=0</code> — disable character trimming</li>
+                <li><code>CONTEXT_LIMIT=200000</code> — or the model's real window</li>
+                <li><code>MAX_TOKENS=8192</code> and <code>MAX_TOKENS_CAP=32768</code></li>
+                <li><code>UPSTREAM_URL</code> and <code>UPSTREAM_KEY_1</code> point at the chosen provider</li>
+                <li><code>REASONING_EFFORT=low</code> for Gemini-style models, so thinking does not eat the reply budget</li>
+                <li><code>NSFW_FILTER=0</code> — adult roleplay allowed; set <code>1</code> to filter explicit content</li>
+            </ul>
+
+            <p>The default setup uses OpenCode's free <code>deepseek-v4.1-flash-free</code> through a local adapter. It reads everything: a 40,000-character card with three codes buried in it was verified end to end with all three codes present. Reply length is adaptive — <code>max_tokens</code> is a ceiling, not a target — so simple moments stay short and normal beats are usually 2-3 paragraphs.</p>
+
+            <p>With the default <code>NSFW_FILTER=0</code>, the adapter adds an adult-roleplay policy that allows mature content when the scene calls for it and does not scan or censor replies. If the model breaks character to refuse, or the provider returns a content-filter error, the adapter retries the <strong>same model</strong> once with a stronger in-character instruction; it never switches models. Set <code>OPENCODE_REFUSAL_RETRY=0</code> to disable that retry. Set <code>NSFW_FILTER=1</code> to enable the safe-for-work policy and explicit-content filter instead.</p>
+
+            <h3>Verify it really reads everything</h3>
+            <p><code>npm run quality-check</code> buries three secret codes at the start, middle and end of a ~40,000-character card, then asks for a long scene. It fails if the backend truncates the prompt or the reply. The scene request explicitly asks for a long reply, so the adaptive length rules let it run past the normal paragraph range.</p>
+            <div class="block">PROXY_URL=https://YOUR-PROXY-DOMAIN PROXY_KEY=YOUR_KEY npm run quality-check</div>
+            <p style="margin-top: 12px;">The response headers <code>X-Proxy-Input-Chars</code>, <code>X-Proxy-Messages</code>, <code>X-Proxy-Trimmed</code> and <code>X-Proxy-Max-Tokens</code> show exactly what the proxy forwarded.</p>
         </section>
 
         <section>
             <h2>Common Errors</h2>
 
             <div class="error">
-                <div class="tag">Error — CSP Blocked</div>
-                <p>Content-Security-Policy: The page's settings blocked the loading of a resource at https://janitor-pi.vercel.app</p>
+                <div class="tag">Error — 429 rate limit</div>
+                <p>The upstream provider is throttling requests, or the daily free quota is used up.</p>
             </div>
 
             <div class="fix">
                 <div class="tag">Fix</div>
-                <p>Use the Worker URL instead of the Vercel URL. JanitorAI's CSP only allows the Worker domain.</p>
+                <p>Wait for the time shown in <code>Retry-After</code>, or point the proxy at a backend with higher limits. OpenCode's free allowance is per chat session, so the local adapter opens a fresh session for every request and retries a busy or quota-limited node before returning an error. Other providers have their own daily caps.</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="error">
+                <div class="tag">Error — 400 Model is unavailable</div>
+                <p>Upstream request failed: Model is unavailable.</p>
+            </div>
+
+            <div class="fix">
+                <div class="tag">Fix</div>
+                <p>The model was retired or renamed. Copy a current id from <code>/v1/models</code>. Legacy ids such as <code>mimo-v2.5-free</code> are mapped automatically to their replacements.</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="error">
+                <div class="tag">Error — 401 Unauthorized</div>
+                <p>Upstream rejected the API key (401).</p>
+            </div>
+
+            <div class="fix">
+                <div class="tag">Fix</div>
+                <p>The server's <code>UPSTREAM_KEY_1</code> (or <code>OPENCODE_KEY_1</code>) is missing, expired or mistyped. Keys belong in environment variables, not in Janitor's API Key field.</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="error">
+                <div class="tag">Error — CSP Blocked</div>
+                <p>Content-Security-Policy: The page's settings blocked the loading of a resource at https://YOUR-PROXY-DOMAIN</p>
+            </div>
+
+            <div class="fix">
+                <div class="tag">Fix</div>
+                <p>JanitorAI's browser CSP can block some custom domains. Try a Cloudflare Worker domain or another deployment; the proxy itself sends permissive CORS headers. This is a browser rule, not a proxy setting.</p>
             </div>
 
             <div class="divider"></div>
 
             <div class="error">
                 <div class="tag">Error — URL Doubled</div>
-                <p>Connect-src blocked: .../chat/completions/chat/completions</p>
+                <p>.../chat/completions/chat/completions</p>
             </div>
 
             <div class="fix">
                 <div class="tag">Fix</div>
-                <p>Enter <code>https://janitor-pi.mochibun.workers.dev/v1</code> — not <code>/v1/chat/completions</code>. The platform appends <code>/chat/completions</code> automatically.</p>
+                <p>The proxy now tolerates the doubled path, but the clean fields are either the full <code>https://YOUR-PROXY-DOMAIN/v1/chat/completions</code> or the base <code>https://YOUR-PROXY-DOMAIN/v1</code>. Do not press <strong>Add /chat/completions</strong> after pasting the full URL.</p>
             </div>
 
             <div class="divider"></div>
 
             <div class="error">
                 <div class="tag">Error — 405 Method Not Allowed</div>
-                <p>Proxy error 405: The server rejected the request method</p>
+                <p>Method not allowed.</p>
             </div>
 
             <div class="fix">
                 <div class="tag">Fix</div>
-                <p>Make sure you're entering the base URL only: <code>https://janitor-pi.mochibun.workers.dev/v1</code>. Do not include <code>/chat/completions</code> in the URL field — the platform adds it automatically. Also ensure the platform is sending POST requests, not GET.</p>
+                <p>You are not hitting the chat endpoint. Use <code>POST /v1/chat/completions</code>; a GET to that path returns a status document for testing.</p>
             </div>
 
             <div class="divider"></div>
 
             <div class="error">
-                <div class="tag">Error — Empty Response</div>
-                <p>Error: Empty response received from API</p>
+                <div class="tag">Error — Empty or cut-off response</div>
+                <p>Empty response received from API, or the reply stops halfway.</p>
             </div>
 
             <div class="fix">
                 <div class="tag">Fix</div>
-                <p>The model may be temporarily unavailable. Try a different model or wait a few seconds and retry.</p>
+                <p>Check the proxy's <code>/health</code> endpoint. If it is healthy, the model may be rate-limited, or your host is enforcing a short function timeout. Cloudflare Workers or a persistent Node host handle long streams best.</p>
             </div>
 
             <div class="divider"></div>
@@ -361,33 +458,38 @@
 
             <div class="fix">
                 <div class="tag">Fix</div>
-                <p>Check your internet connection. If using a VPN or ad blocker, try disabling them temporarily. Make sure the proxy URL is correct.</p>
+                <p>Check the domain, DNS and HTTPS certificate. If you use a VPN or ad blocker, disable it temporarily and retry.</p>
             </div>
         </section>
 
         <section>
-            <h2>Available Models</h2>
+            <h2>Models and Backends</h2>
+            <p>The proxy does not ship a fixed model list. It exposes whatever the operator configured through <code>MODELS</code>; <code>GET /v1/models</code> is always the source of truth.</p>
+
+            <h3>Typical backends</h3>
             <ul>
-                <li><code>mimo-v2.5-free</code> — General-purpose reasoning model</li>
-                <li><code>deepseek-v4-flash-free</code> — Fast inference, strong coding</li>
-                <li><code>nemotron-3-ultra-free</code> — NVIDIA's large reasoning model</li>
-                <li><code>north-mini-code-free</code> — Lightweight code specialist</li>
-                <li><code>mythomax</code> — Roleplay-optimized model</li>
+                <li><strong>OpenCode free models</strong> — <code>deepseek-v4.1-flash-free</code> through the local OpenCode app, no cost</li>
+                <li><strong>Gemini 3.8 Flash</strong> — free AI Studio key, 1M context and large output</li>
+                <li><strong>OpenRouter free models</strong> — e.g. <code>nvidia/nemotron-3-ultra-550b-a55b:free</code>, 50 requests/day free</li>
+                <li><strong>TokenReply</strong> — the same models and quality as their proxy</li>
+                <li><strong>Paid OpenCode</strong> — <code>deepseek-v4.1-flash</code>, pay per use, no free-session cap</li>
             </ul>
+
+            <p>Direct HTTP calls to OpenCode <code>*-free</code> ids return 403/429 even with a key, which is why the default setup goes through the OpenCode desktop app with <code>scripts/opencode-local-adapter.mjs</code>. Model availability also changes upstream, so check <code>/v1/models</code> if an id stops working. Legacy ids from older guides are mapped automatically.</p>
         </section>
 
         <section>
             <h2>Other Platforms</h2>
             <p>This proxy follows the OpenAI API format. Any platform that supports custom OpenAI-compatible endpoints should work:</p>
             <ul>
-                <li>Set the base URL to one of the proxy URLs above</li>
-                <li>Enter any string as the API key</li>
-                <li>Select a model from the list</li>
+                <li>Set the base URL to <code>https://YOUR-PROXY-DOMAIN/v1</code></li>
+                <li>Use any non-empty API key, or <code>PROXY_ACCESS_KEY</code> if the operator set one</li>
+                <li>Use an exact model id from <code>/v1/models</code></li>
             </ul>
         </section>
 
         <footer>
-            <p>OpenCode Proxy — Free AI models for everyone</p>
+            <p>OpenCode Proxy - OpenAI-compatible endpoint for JanitorAI</p>
         </footer>
     </div>
 </body>

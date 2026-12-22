@@ -1,19 +1,30 @@
 {
   "name": "opencode-proxy",
-  "version": "1.0.0",
-  "description": "Free, open-source proxy for the OpenCode API with JanitorAI compatibility",
+  "version": "2.0.0",
+  "description": "OpenAI-compatible proxy for OpenCode Zen, built for JanitorAI",
   "private": false,
   "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "start": "node proxy-railway.mjs",
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "adapter": "node scripts/opencode-local-adapter.mjs",
+    "start:all": "node scripts/start-all.mjs",
+    "mobile:build": "node scripts/build-mobile-kit.mjs",
+    "test": "node --test test/proxy.test.mjs test/adapter.test.mjs",
+    "quality-check": "node scripts/quality-check.mjs",
+    "check": "node --check src/config.mjs && node --check src/core.mjs && node --check src/node-adapter.mjs && node --check server.mjs && node --check scripts/quality-check.mjs && node --check scripts/opencode-local-adapter.mjs && node --check scripts/start-all.mjs && node --check scripts/build-mobile-kit.mjs",
     "deploy": "wrangler deploy",
-    "dev": "vercel dev",
     "preview": "wrangler dev"
   },
   "keywords": [
     "opencode",
     "proxy",
     "janitorai",
+    "openai-compatible",
     "ai",
     "chat",
     "api"
@@ -24,9 +35,5 @@
   },
   "devDependencies": {
     "wrangler": "^4.106.0"
-  },
-  "dependencies": {
-    "dotenv": "^17.4.2",
-    "firebase": "^12.15.0"
   }
 }

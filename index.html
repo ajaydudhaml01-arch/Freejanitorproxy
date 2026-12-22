@@ -12,7 +12,7 @@
     <link rel="icon" href="/logo.jpg" type="image/jpeg">
     <link rel="apple-touch-icon" href="/logo.jpg">
     <meta name="theme-color" content="#0a0a0a">
-    <title>OpenCode Proxy</title>
+    <title>OpenAI-compatible Proxy</title>
     <style>
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -519,18 +519,14 @@
     <div class="container">
         <header>
             <div class="brand">
-                <h1>OpenCode Proxy</h1>
+                <h1>FreeProxy</h1>
                 <span class="status">online</span>
             </div>
-            <p>Free AI models via OpenCode API — no rate limits from Cloudflare</p>
+            <p>OpenAI-compatible proxy for JanitorAI — bring your own upstream</p>
             <div class="endpoint">
                 <div>
-                    <div class="label">Base URL</div>
-                    <code>https://janitor-pi.netlify.app</code>
-                </div>
-                <div>
-                    <div class="label">Endpoint</div>
-                    <code>/v1/chat/completions</code>
+                    <div class="label">JanitorAI Proxy URL</div>
+                    <code>https://YOUR-PROXY-DOMAIN/v1/chat/completions</code>
                 </div>
             </div>
             <p style="margin-top: 12px;"><a href="/guide">Setup guide →</a></p>
@@ -576,87 +572,20 @@
         </section>
 
         <section>
-            <h2>Supported Models</h2>
-            <div class="models">
-                <div class="model">
-                    <div class="model-header">
-                        <span class="model-name">MiMo v2.5</span>
-                        <span class="model-provider">Thinking</span>
-                    </div>
-                    <div class="model-desc">Compact reasoning model optimized for math, code, and logical problem-solving. JanitorAI can show or hide thinking when available.</div>
-                    <div class="model-id">
-                        <code>mimo-v2.5-free</code>
-                        <button class="copy-btn" data-model="mimo-v2.5-free" aria-label="Copy model ID">
-                            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="model">
-                    <div class="model-header">
-                        <span class="model-name">DeepSeek V4 Flash</span>
-                        <span class="model-provider">Thinking</span>
-                    </div>
-                    <div class="model-desc">Fast inference model with strong coding and analytical performance. Thinking metadata is preserved for compatible clients.</div>
-                    <div class="model-id">
-                        <code>deepseek-v4-flash-free</code>
-                        <button class="copy-btn" data-model="deepseek-v4-flash-free" aria-label="Copy model ID">
-                            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="model">
-                    <div class="model-header">
-                        <span class="model-name">Nemotron 3 Ultra</span>
-                        <span class="model-provider">Thinking</span>
-                    </div>
-                    <div class="model-desc">High-performance model built for structured data extraction and complex reasoning with preserved thinking fields.</div>
-                    <div class="model-id">
-                        <code>nemotron-3-ultra-free</code>
-                        <button class="copy-btn" data-model="nemotron-3-ultra-free" aria-label="Copy model ID">
-                            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="model">
-                    <div class="model-header">
-                        <span class="model-name">North Mini Code</span>
-                        <span class="model-provider">North</span>
-                    </div>
-                    <div class="model-desc">Lightweight code-specialized model for quick completions, refactoring, and code explanation tasks.</div>
-                    <div class="model-id">
-                        <code>north-mini-code-free</code>
-                        <button class="copy-btn" data-model="north-mini-code-free" aria-label="Copy model ID">
-                            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="model">
-                    <div class="model-header">
-                        <span class="model-name">MythoMax</span>
-                        <span class="model-provider">Chub</span>
-                    </div>
-                    <div class="model-desc">Roleplay-optimized model with strong character consistency and creative storytelling capabilities.</div>
-                    <div class="model-id">
-                        <code>mythomax</code>
-                        <button class="copy-btn" data-model="mythomax" aria-label="Copy model ID">
-                            <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        </button>
-                    </div>
-                </div>
+            <h2>Models</h2>
+            <p class="model-desc" style="margin-bottom: 16px;">This list is loaded from the proxy's <code>/v1/models</code> endpoint. Available ids depend on the upstream the operator configured. Use the exact id in JanitorAI's Model Name field.</p>
+            <div class="models" id="modelGrid">
+                <div class="model"><div class="model-desc">Loading models…</div></div>
             </div>
         </section>
 
         <section class="quickstart">
             <h2>Quick Start</h2>
 <pre><span class="cmt"># cURL</span>
-<span class="kw">curl</span> https://janitor-pi.vercel.app/v1/chat/completions \
+<span class="kw">curl</span> https://YOUR-PROXY-DOMAIN/v1/chat/completions \
   -H <span class="str">"Content-Type: application/json"</span> \
   -d <span class="str">'{
-    "model": "mimo-v2.5-free",
+    "model": "your-model-id",
     "messages": [{"role": "user", "content": "Hello"}]
   }'</span>
 
@@ -664,19 +593,19 @@
 <span class="kw">from</span> openai <span class="kw">import</span> OpenAI
 
 client = OpenAI(
-    base_url=<span class="str">"https://janitor-pi.vercel.app"</span>,
+    base_url=<span class="str">"https://YOUR-PROXY-DOMAIN"</span>,
     api_key=<span class="str">"anything"</span>
 )
 
 response = client.chat.completions.create(
-    model=<span class="str">"deepseek-v4-flash-free"</span>,
+    model=<span class="str">"your-model-id"</span>,
     messages=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: <span class="str">"Hello"</span>}]
 )
 <span class="kw">print</span>(response.choices[0].message.content)</pre>
         </section>
 
         <footer>
-            Powered by OpenCode API — Proxy hosted on Vercel
+            OpenAI-compatible proxy — deploy on Cloudflare Workers, Vercel or Node
         </footer>
     </div>
     <script>
@@ -801,20 +730,85 @@ response = client.chat.completions.create(
             }, 2500);
         });
 
-        document.querySelectorAll('.copy-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const id = btn.dataset.model;
-                navigator.clipboard.writeText(id).then(() => {
-                    btn.classList.add('copied');
-                    btn.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
-                    setTimeout(() => {
-                        btn.classList.remove('copied');
-                        btn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-                    }, 1500);
-                });
+        const copyIcon = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        const checkIcon = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.copy-btn');
+            if (!btn) return;
+            e.stopPropagation();
+            const id = btn.dataset.model;
+            navigator.clipboard.writeText(id).then(() => {
+                btn.classList.add('copied');
+                btn.innerHTML = checkIcon;
+                setTimeout(() => {
+                    btn.classList.remove('copied');
+                    btn.innerHTML = copyIcon;
+                }, 1500);
             });
         });
+
+        const modelGrid = document.getElementById('modelGrid');
+
+        function addModelCard(model) {
+            const card = document.createElement('div');
+            card.className = 'model';
+
+            const header = document.createElement('div');
+            header.className = 'model-header';
+
+            const name = document.createElement('span');
+            name.className = 'model-name';
+            name.textContent = model.id;
+
+            const provider = document.createElement('span');
+            provider.className = 'model-provider';
+            provider.textContent = model.owned_by || 'proxy';
+
+            header.append(name, provider);
+
+            const desc = document.createElement('div');
+            desc.className = 'model-desc';
+            desc.textContent = 'Available on this proxy. Use this exact id in JanitorAI.';
+
+            const row = document.createElement('div');
+            row.className = 'model-id';
+
+            const code = document.createElement('code');
+            code.textContent = model.id;
+
+            const btn = document.createElement('button');
+            btn.className = 'copy-btn';
+            btn.dataset.model = model.id;
+            btn.setAttribute('aria-label', 'Copy model ID');
+            btn.innerHTML = copyIcon;
+
+            row.append(code, btn);
+            card.append(header, desc, row);
+            modelGrid.append(card);
+        }
+
+        fetch('/v1/models')
+            .then((response) => response.ok ? response.json() : Promise.reject(new Error('bad status')))
+            .then((json) => {
+                const models = Array.isArray(json.data) ? json.data : [];
+                modelGrid.replaceChildren();
+                if (!models.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'model';
+                    empty.textContent = 'No models configured.';
+                    modelGrid.append(empty);
+                    return;
+                }
+                models.forEach(addModelCard);
+            })
+            .catch(() => {
+                modelGrid.replaceChildren();
+                const failed = document.createElement('div');
+                failed.className = 'model';
+                failed.textContent = 'Could not load models. Open /v1/models directly.';
+                modelGrid.append(failed);
+            });
     </script>
 </body>
 </html>

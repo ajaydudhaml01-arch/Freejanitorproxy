@@ -2,7 +2,8 @@ const { onRequest } = require("firebase-functions/v2/https");
 
 const OPENCODE_URL = "https://opencode.ai/zen/v1/chat/completions";
 const CHUB_URL = "https://gateway.chub.ai/v1/chat/completions";
-const ALLOWED_MODELS = ["mimo-v2.5-free", "deepseek-v4-flash-free", "nemotron-3-ultra-free", "north-mini-code-free", "mythomax"];
+// Legacy v1 single-file variant. The maintained implementation is src/core.mjs.
+const ALLOWED_MODELS = ["deepseek-v4.1-flash-free", "mimo-v2.6-flash-free", "nemotron-3.5-lightning-free", "nemotron-3.5-super-vl-free", "hy4-flash-free", "seaglass-alpha-free", "iceman-free", "flint-40b-free", "big-pickle", "mythomax"];
 
 exports.chat = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res) => {
     if (req.method === "OPTIONS") return res.status(204).send();

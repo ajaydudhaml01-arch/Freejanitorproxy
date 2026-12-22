@@ -3,7 +3,6 @@
 .env.local
 .env.*.local
 node_modules/
-wrangler.toml
 test.ps1
 test1.ps1
 server.express.js
@@ -17,3 +16,10 @@ server.express.js
 
 # Local Netlify folder
 .netlify
+
+# Generated Termux installer for a personal chain-forge V kit (embeds the
+# persona). Build it locally with: node scripts/build-v-kit.mjs
+mobile/v-install.sh
+
+# Supabase CLI local state
+supabase/.temp/

@@ -3,14 +3,52 @@
   publish = "."
   functions = "netlify/functions"
 
+[functions]
+  node_bundler = "esbuild"
+
 [[redirects]]
   from = "/v1/chat/completions"
   to = "/.netlify/functions/chat"
   status = 200
 
 [[redirects]]
+  from = "/chat/completions"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
   from = "/v1/models"
   to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/models"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/health"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/healthz"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/v1"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/v1/*"
+  to = "/.netlify/functions/chat"
+  status = 200
+
+[[redirects]]
+  from = "/guide"
+  to = "/guide.html"
   status = 200
 
 [[headers]]
