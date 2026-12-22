@@ -205,6 +205,11 @@ test("adapter strips trailing noise without touching the scene", () => {
     assert.equal(cleanDraft("She left.\n\nWord count: 42"), "She left.");
     assert.equal(cleanDraft("She left.\n\n---\n\n[END]"), "She left.");
     assert.equal(cleanDraft("She left.\n\nLet me know if you want more."), "She left.");
+    assert.equal(
+        cleanDraft("A line.\n\nPlan mode is switched on right now, so I'm holding off on making any file changes.\n\nWhat would you like to do - continue the scene, or is there something you want planned out?"),
+        "A line."
+    );
+    assert.equal(cleanDraft("She left.\n\n- Send the user's next line\n- Or switch agents"), "She left.");
     // A separator inside the scene is content, not noise.
     assert.equal(cleanDraft("A.\n\n---\n\nB."), "A.\n\n---\n\nB.");
 });

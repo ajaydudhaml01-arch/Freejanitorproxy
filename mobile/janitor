@@ -30,6 +30,9 @@ PORT="${JANITOR_PORT:-3000}"
 ADAPTER_PORT="${JANITOR_ADAPTER_PORT:-3100}"
 KEY="${JANITOR_KEY:-}"
 CLI_ARGS="${JANITOR_CLI_ARGS:---standalone}"
+# Keep the roleplay CLI child away from a personal OpenCode persona installed
+# in ~/.config/opencode. Set JANITOR_CLI_ISOLATE_CONFIG=0 to share it again.
+CLI_ISOLATE_CONFIG="${JANITOR_CLI_ISOLATE_CONFIG:-1}"
 # The local adapter needs no upstream key.
 ALLOW_NO_KEY="${JANITOR_ALLOW_NO_KEY:-1}"
 # Adult content is allowed by default. Set 1 to enable the SFW filter.
@@ -236,6 +239,7 @@ start() {
         OPENCODE_MODE=cli \
         OPENCODE_CLI="$oc_bin" \
         OPENCODE_CLI_EXTRA_ARGS="$CLI_ARGS" \
+        OPENCODE_CLI_ISOLATE_CONFIG="$CLI_ISOLATE_CONFIG" \
         OPENCODE_LOCAL_MODEL="$MODEL" \
         OPENCODE_ADAPTER_PORT="$ADAPTER_PORT" \
         OPENCODE_LOCAL_TIMEOUT_MS="${JANITOR_TIMEOUT_MS:-240000}" \

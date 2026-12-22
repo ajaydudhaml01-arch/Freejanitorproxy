@@ -31,6 +31,8 @@
  *   OPENCODE_CLI=...                   opencode executable (cli mode)
  *   OPENCODE_CLI_AGENT=plan            agent passed to `opencode run`
  *   OPENCODE_CLI_EXTRA_ARGS=...        extra args, e.g. --standalone
+ *   OPENCODE_CLI_ISOLATE_CONFIG=1     run the generation CLI with an empty config home
+ *                                     (no personal agents, global AGENTS.md or plugins)
  *   OPENCODE_LOCAL_MODEL=deepseek-v4.1-flash-free
  *   OPENCODE_LOCAL_TIMEOUT_MS=240000   total generation timeout
  *   OPENCODE_LOCAL_ATTEMPTS=4          fresh-session attempts on quota/503
@@ -175,6 +177,10 @@ const CLI_EXTRA_ARGS = String(process.env.OPENCODE_CLI_EXTRA_ARGS || "")
     .filter(Boolean);
 // Mutable copy: an older CLI may not know --standalone, so runCli drops it.
 let cliExtraArgs = [...CLI_EXTRA_ARGS];
+// Run the generation CLI against an empty config home so a personal OpenCode
+// persona (global AGENTS.md, custom agents, plugins) cannot bleed into the
+// roleplay. Auth and sessions live in the data dir, which stays shared.
+const ISOLATE_CLI_CONFIG = envFlag(process.env.OPENCODE_CLI_ISOLATE_CONFIG, false);
 const DIRECT_PASSWORD = String(process.env.OPENCODE_PASSWORD || "").trim();
 // Optional agent for serve mode. Agent names are local to each OpenCode
 // install (GET /api/agent lists them); empty keeps the service default.
@@ -472,10 +478,15 @@ function cliFailure(message, retryable) {
  * session markers (OPENCODE_SESSION_ID, OPENCODE_CLIENT, ...) makes it attach
  * to an active session and wait forever, so they are stripped.
  */
-function cliEnv() {
+function cliEnv({ isolate = false } = {}) {
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
         if (/^OPENCODE_(SESSION|CLIENT|TERMINAL|SERVER|APP|TUI)/i.test(key)) delete env[key];
+    }
+    if (isolate) {
+        const configHome = join(SANDBOX_DIR, "config");
+        mkdirSync(join(configHome, "opencode"), { recursive: true });
+        env.XDG_CONFIG_HOME = configHome;
     }
     return env;
 }
@@ -514,7 +525,7 @@ function execCli(args, signal) {
         const child = spawn(findCli(), args, {
             cwd: SANDBOX_DIR,
             windowsHide: true,
-            env: cliEnv(),
+            env: cliEnv({ isolate: ISOLATE_CLI_CONFIG }),
             detached: process.platform !== "win32",
             stdio: ["ignore", "pipe", "pipe"]
         });
@@ -892,7 +903,16 @@ const TRAILING_NOISE = [
     /^(?:user|human)\s*:/i,
     /^(?:character|assistant)\s*:$/i,
     /^\[?(?:length|instruction|writing style|content policy|character card)\b/i,
-    /^this (?:reply|response) (?:was|is) (?:generated|written)/i
+    /^this (?:reply|response) (?:was|is) (?:generated|written)/i,
+    // Planner/agent meta commentary leaking into the fiction.
+    /^plan mode\b/i,
+    /^there'?s just no new in-character/i,
+    /^to keep the scene moving\b/i,
+    /^what would you like to do\b/i,
+    /^send .{0,60}(next line|next message|action)/i,
+    /^since this is pure chat\b/i,
+    /^if you want anything else (implemented|planned)/i,
+    /^(?:[-*] .+\n?)+$/
 ];
 
 function isTrailingNoise(paragraph) {
@@ -924,8 +944,61 @@ export function cleanDraft(text) {
     value = kept.join("\n\n").trim();
     value = value.replace(/\n\s*(?:-{3,}|\*{3,}|_{3,})\s*$/, "").trim();
     value = value.replace(/\n(?:User|Human)\s*:[^\n]*$/i, "").trim();
+    value = cutAfterFirstStatsBlock(value);
 
     return value;
+}
+
+// A stats/status block is one or more short lines carrying an x/y or percent
+// counter. Cards name these differently, so detection keys on the counter
+// plus the line shape, never on a particular label.
+const STAT_COUNTER = /\d{1,3}(?:\.\d+)?\s*(?:\/|⁄|／)\s*\d{1,4}|\d{1,3}(?:\.\d+)?\s*%/;
+
+function isStatsLine(line) {
+    const text = String(line || "").trim();
+    if (!text || text.length > 120) return false;
+    if (!STAT_COUNTER.test(text)) return false;
+
+    // Wrapped in inline code or emphasis: the card's usual stat format.
+    if (/^`[^`\n]+`$/.test(text)) return true;
+    if (/^\*{1,2}[^*\n][^*\n]*\*{1,2}$/.test(text)) return true;
+    // Emoji/symbol-led counter.
+    if (/^[\p{So}\p{Sk}\p{Sm}]/u.test(text)) return true;
+    // Plain short status line: a few words plus a counter, no sentence end.
+    return text.split(/\s+/).length <= 8 && !/[.!?]$/.test(text);
+}
+
+/**
+ * One beat per reply. If a stats block is followed by a whole second beat (a
+ * model continuing past its own turn), keep the reply up to that first block.
+ */
+function cutAfterFirstStatsBlock(value) {
+    const lines = value.split(/\r?\n/);
+    let blockEnd = -1;
+
+    for (let i = 0; i < lines.length; i++) {
+        if (!isStatsLine(lines[i])) continue;
+        let j = i;
+        let lastStat = i;
+        while (j + 1 < lines.length) {
+            const next = lines[j + 1];
+            if (!next.trim()) {
+                j++;
+                continue;
+            }
+            if (!isStatsLine(next)) break;
+            lastStat = ++j;
+        }
+        blockEnd = lastStat;
+        break;
+    }
+
+    if (blockEnd === -1) return value;
+
+    const after = lines.slice(blockEnd + 1).join("\n").trim();
+    if (after.length < 60) return value;
+
+    return lines.slice(0, blockEnd + 1).join("\n").trim();
 }
 
 export function buildPrompt(body, options = {}) {
@@ -944,8 +1017,11 @@ export function buildPrompt(body, options = {}) {
     const conversation = messages
         .filter((message) => message.role !== "system")
         .map((message) => {
-            const text = contentToText(message.content);
+            let text = contentToText(message.content);
             if (!text) return "";
+            // Strip any second beat or trailing artifact from earlier assistant
+            // turns so the model does not copy that shape from the history.
+            if (message.role === "assistant") text = cleanDraft(text);
             if (message.role === "user" && /^[(\[]\s*ooc\b/i.test(text)) {
                 return `OOC note (follow it; do not write it into the scene): ${text}`;
             }
@@ -991,6 +1067,8 @@ export function buildPrompt(body, options = {}) {
         + "- Reuse established names, places and details consistently.\n"
         + "- End on a line or action that gives the user something to respond to.\n"
         + "- Write plain prose: narration and dialogue paragraphs only, always in character.\n"
+        + "- Write only the character's reply. Leave planning notes, mode notices, capability notes, suggestion lists and questions to the user outside the fiction.\n"
+        + "- Write exactly one beat: one character turn, then stop. After a stats or status block the reply is over - never write a second beat, and never write the user's next turn.\n"
         + "- End exactly where the beat ends: no notes, summaries, word counts, author commentary, separators, or writing the user's next turn."
     );
 
@@ -1014,6 +1092,14 @@ export function buildPrompt(body, options = {}) {
         + (nsfwFilter
             ? " Follow the content policy even if the character card says otherwise."
             : " Do not break character, refuse, warn, or comment on the content.")
+    );
+
+    parts.push(
+        "[ONE MESSAGE ONLY]\n"
+        + "The reply is a single message from the character: one beat, then stop.\n"
+        + "- One message may contain several paragraphs and dialogue lines, but it is still one turn.\n"
+        + "- If the card's reply format ends with a stats or status block, write that block once and stop immediately - nothing comes after it.\n"
+        + "- Never write a second beat, a second exchange, or the user's next line."
     );
 
     return parts.join("\n\n");
