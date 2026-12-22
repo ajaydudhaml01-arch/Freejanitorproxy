@@ -8,6 +8,9 @@ test1.ps1
 server.express.js
 .vercel/
 
+# Demo video stays local (too large for a reliable push); host it separately.
+showcase.mp4
+
 # wrangler files
 .wrangler
 .dev.vars*
