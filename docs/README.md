@@ -1,7 +1,8 @@
 # FreeProxy documentation
 
 FreeProxy is an OpenAI-compatible proxy for JanitorAI (and any other client
-that speaks `/v1/chat/completions`). It forwards to any OpenAI-compatible
+that speaks `/v1/chat/completions`), provided by **SAMMAAX**
+([JanitorAI profile](https://janitorai.com/profiles/af70bb4b-7cc9-4150-be06-3ddb6e31e4a4_profile-of-sammaax)). It forwards to any OpenAI-compatible
 upstream: the local OpenCode adapter, Gemini, OpenRouter, TokenReply, Ollama,
 or a paid OpenCode key.
 

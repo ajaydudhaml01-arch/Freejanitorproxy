@@ -2,6 +2,8 @@
 
 An OpenAI-compatible proxy for **JanitorAI** and any other client that can talk to a custom `/v1/chat/completions` endpoint. It works with any OpenAI-compatible upstream: OpenCode, Gemini, OpenRouter, TokenReply, or a local server.
 
+> Proxy provided by **SAMMAAX** — [JanitorAI profile](https://janitorai.com/profiles/af70bb4b-7cc9-4150-be06-3ddb6e31e4a4_profile-of-sammaax)
+
 This is a v2 rewrite of [WyvernCW/FreeProxy](https://github.com/WyvernCW/FreeProxy). The original Vercel and Worker handlers forwarded every request to a temporary `trycloudflare.com` tunnel (that tunnel is gone), and every variant carried stale model IDs. v2 talks to OpenCode directly from every adapter, with key failover and a proper SSE implementation.
 
 The included setup runs **OpenCode's free models through the OpenCode desktop app on this PC** — no paid provider and no external API key. A small local adapter (`scripts/opencode-local-adapter.mjs`) turns the app's free-model service into an OpenAI endpoint for JanitorAI.
