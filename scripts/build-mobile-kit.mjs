@@ -10,7 +10,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,10 +36,22 @@ for (const file of files) {
 }
 
 const work = mkdtempSync(join(tmpdir(), "janitor-mobile-"));
+const appRoot = join(work, "app");
 const tarball = join(work, "app.tgz");
 
+// Always pack LF text. Git's core.autocrlf on Windows checks files out with
+// CRLF; a CRLF shebang or `then\r` breaks Termux bash, and a CRLF installer
+// served to the phone fails on its first block.
+const lf = (value) => String(value).replace(/\r\n/g, "\n");
+
 try {
-    const tar = spawnSync("tar", ["-czf", tarball, "-C", root, ...files], {
+    for (const file of files) {
+        const dest = join(appRoot, file);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, lf(readFileSync(join(root, file), "utf8")));
+    }
+
+    const tar = spawnSync("tar", ["-czf", tarball, "-C", appRoot, ...files], {
         stdio: "inherit"
     });
     if (tar.status !== 0) {
@@ -47,9 +59,12 @@ try {
     }
 
     const payload = readFileSync(tarball).toString("base64");
-    const source = readFileSync(template, "utf8")
+    const source = lf(readFileSync(template, "utf8"))
         .replaceAll("__APP_VERSION__", pkg.version)
         .replaceAll("__APP_B64__", payload);
+    if (source.includes("\r")) {
+        throw new Error("Installer still contains CR bytes; normalize line endings.");
+    }
 
     writeFileSync(output, source, { mode: 0o755 });
     const digest = createHash("sha256").update(source).digest("hex");

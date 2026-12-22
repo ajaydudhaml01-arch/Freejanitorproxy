@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
     normalizeModel,
@@ -311,4 +312,9 @@ test("adapter surfaces errors printed as JSON events", () => {
 
     assert.equal(parsed.text, "");
     assert.equal(parsed.error, "Free usage limit reached");
+});
+
+test("mobile installer ships LF line endings for Termux bash", () => {
+    const kit = readFileSync(new URL("../mobile/janitor-mobile.sh", import.meta.url));
+    assert.equal(kit.includes(0x0d), false);
 });
