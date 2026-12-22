@@ -30,7 +30,7 @@ The included setup runs **OpenCode's free models through the OpenCode desktop ap
 
 ## Quick start (local, OpenCode free models)
 
-Requirements: the **OpenCode desktop app** installed and signed in (its background service listens on `http://127.0.0.1:28894`), and Node 20+.
+Requirements: the **OpenCode desktop app** installed and signed in (the adapter uses its bundled OpenCode CLI and free-model account), and Node 20+.
 
 ```bash
 npm run start:all   # starts the adapter (:3100) and the proxy (:3000)
@@ -47,13 +47,13 @@ Terminal 1 prints:
 
 ```
 [adapter] listening on http://127.0.0.1:3100
-[adapter] OpenCode service: http://127.0.0.1:28894
+[adapter] serve: private isolated server via ... (starts on first request)
 [adapter] default model: deepseek-v4.1-flash-free
 ```
 
-No `npm install` is required for the Node server; it uses only built-in Node APIs. The pairing token is requested automatically from the bundled `opencode-cli.exe`, so there is nothing to paste.
+No `npm install` is required for the Node server; it uses only built-in Node APIs. In `serve` mode the adapter starts its own private `opencode serve` on a local port with an empty config home, so a personal `AGENTS.md`, custom agents or plugins installed in OpenCode cannot leak into Janitor replies. The private server's access password (or an external service's pairing token) is obtained automatically from the bundled CLI, so there is nothing to paste. Set `OPENCODE_SERVE_ISOLATE_CONFIG=0` to use an already-running service at `OPENCODE_LOCAL_URL` instead.
 
-> **Why an adapter?** OpenCode's `*-free` models only work inside the OpenCode app: direct HTTP calls to the public inference endpoint return `429 FreeUsageLimitError`, and the app's own `/api/*` service requires an authenticated pairing token. The adapter pairs with the local service through the bundled CLI, creates a fresh session for each chat request (the free allowance is per session), and deletes it afterwards. If a request lands on a busy node and gets `503 Free usage limit reached`, the adapter retries with another fresh session before giving up.
+> **Why an adapter?** OpenCode's `*-free` models only work inside the OpenCode app: direct HTTP calls to the public inference endpoint return `429 FreeUsageLimitError`, and the app's own `/api/*` service requires an authenticated token. The adapter talks to the local service through the bundled CLI, creates a fresh session for each chat request (the free allowance is per session), and deletes it afterwards. If a request lands on a busy node and gets `503 Free usage limit reached`, the adapter retries with another fresh session before giving up.
 
 ### Other keyless / local upstreams
 
@@ -132,7 +132,9 @@ The proxy ships in full-context mode: `MAX_INPUT_CHARS=0`, `CONTEXT_LIMIT=200000
 
 The local adapter treats `max_tokens` as a **ceiling, not a target**. Replies adapt to the moment: a simple exchange can be 1-2 short paragraphs, a normal beat is usually 2-3 paragraphs, and only a major scene or an explicit request for detail goes longer (up to about 1200 words). A 40,000-character card with three codes buried in it has been verified end to end: all three codes were present and the card was not truncated.
 
-`NSFW_FILTER=0` (the default) adds an adult-roleplay policy: all characters are adults, mature content is allowed when the scene calls for it, and replies are not scanned or censored. Set `NSFW_FILTER=1` to inject a safe-for-work policy and filter explicit drafts instead. If the model breaks character to refuse, or the provider returns a content-filter error, the adapter retries the **same model** once with a stronger in-character instruction; it never switches models. The same retry fires when a draft fades to black or turns euphemistic even though the latest user message was explicit. Set `OPENCODE_REFUSAL_RETRY=0` to disable that retry.
+`NSFW_FILTER=0` (the default) turns on a full adult-roleplay policy: all characters are adults, explicit sex, nudity and direct language are allowed when the scene calls for them, and replies are not scanned or censored. The adapter tells the model to name bodies and acts with plain explicit words, never fade to black or skip an intimate beat, and to match the user's explicitness. Set `NSFW_FILTER=1` to inject a safe-for-work policy and filter explicit drafts instead. When the model breaks character to refuse, the provider returns a content-filter error, or a draft fades to black or turns euphemistic, the adapter retries the **same model** up to `OPENCODE_REFUSAL_RETRIES` times (default 2) with a stronger in-character instruction; it never switches models. Set `OPENCODE_REFUSAL_RETRY=0` to disable that retry.
+
+Thinking deeper is on by default too: `OPENCODE_DEEP_THINKING=1` adds a private planning block (card, voice, beat, senses, blocking, explicit word choice) and `OPENCODE_REASONING_VARIANT=auto` requests each model's deepest reasoning variant (`max` on DeepSeek V4.1 Flash and Subq Savant, `xhigh` on Nemotron Super VL, `high` on HY4 Flash). Set `OPENCODE_DEEP_THINKING=0` or `OPENCODE_REASONING_VARIANT=off` to turn it off.
 
 For another backend, keep the same limits or raise them:
 
@@ -350,6 +352,12 @@ Copy `.env.example` to `.env`. All variables are optional except a key.
 | `INCLUDE_REASONING` | `0` | Forward `reasoning_content` to the client |
 | `FALLBACK_TO_REASONING` | `0` | Use reasoning as the reply if `content` is empty |
 | `FORCE_ENGLISH_REASONING` | `0` | Add an English-only reasoning instruction |
+| `NSFW_FILTER` | `0` | `0` = full explicit adult roleplay policy; `1` = SFW policy and reply filter |
+| `OPENCODE_REFUSAL_RETRY` | `1` | Retry refusals and sanitized drafts on the same model |
+| `OPENCODE_REFUSAL_RETRIES` | `2` | Retries per refusal/flinch on the same model (1-3) |
+| `OPENCODE_DEEP_THINKING` | `1` | Private planning block that pushes the roleplay model to think deeper |
+| `OPENCODE_REASONING_VARIANT` | `auto` | Deepest reasoning variant per model (`auto`/`off` or a named level) |
+| `OPENCODE_SERVE_ISOLATE_CONFIG` | `1` | Serve mode starts a private isolated OpenCode server (`0` = use `OPENCODE_LOCAL_URL`) |
 | `PROXY_ACCESS_KEY` | — | Require this as the Janitor API key |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated CORS origins |
 | `RATE_LIMIT_PER_MIN` | `120` | Per-IP request limit; `0` disables |

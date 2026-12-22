@@ -4,8 +4,9 @@
  *
  *   npm run start:all
  *
- * OpenCode desktop must already be running (it provides 127.0.0.1:28894).
- * Stop both processes with Ctrl+C.
+ * OpenCode desktop must already be installed and signed in. In the default
+ * isolated serve mode the adapter starts its own private OpenCode server on
+ * a local port using the bundled CLI; stop both processes with Ctrl+C.
  */
 
 import { spawn } from "node:child_process";

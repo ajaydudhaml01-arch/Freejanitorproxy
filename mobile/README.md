@@ -83,21 +83,32 @@ Proxy URL : https://something.trycloudflare.com/v1/chat/completions
 Model     : deepseek-v4.1-flash-free
 API key   : <random key>
 NSFW filter: off
+Refusal retry: on (same model, 2 retries)
+Thinking  : deep (variant auto)
 ```
 
 Paste the three JanitorAI values into its custom API settings.
 
 ## NSFW and reply length
 
-- **Adult content is allowed by default.** `JANITOR_NSFW_FILTER=0` tells the
-  adapter to use an adult-roleplay policy instead of a safe-for-work one. It
-  does not scan or censor replies.
-- **Refusals are retried on the same model.** If DeepSeek breaks character to
-  refuse or warn, the adapter retries DeepSeek once with a stronger in-character
-  instruction. The same retry also covers upstream content-filter errors. It
-  never switches to another model. If the retry still refuses, it returns a
-  neutral scene-hold line instead of a lecture. Set `JANITOR_REFUSAL_RETRY=0`
-  in `~/.janitor/config` to turn this off.
+- **Full explicit adult content is allowed by default.** `JANITOR_NSFW_FILTER=0`
+  tells the adapter to use a full adult-roleplay policy instead of a
+  safe-for-work one: explicit acts, bodies and direct words are allowed when the
+  scene calls for them, and replies are not scanned or censored.
+- **Refusals and flinches are retried on the same model.** If the model breaks
+  character to refuse or warn, fades to black, skips an intimate beat, or turns
+  euphemistic, the adapter retries the same model up to
+  `JANITOR_REFUSAL_RETRIES` times (default 2) with a stronger in-character
+  instruction. The same retry covers upstream content-filter errors. It never
+  switches to another model. If every retry still refuses, it returns a neutral
+  scene-hold line instead of a lecture. Set `JANITOR_REFUSAL_RETRY=0` in
+  `~/.janitor/config` to turn this off.
+- **Deep thinking is on by default.** `JANITOR_DEEP_THINKING=1` adds a private
+  planning block (card details, voice, beat, senses, physical blocking, explicit
+  word choice) and `JANITOR_REASONING_VARIANT=auto` requests each model's
+  deepest reasoning variant (`max` on DeepSeek V4.1 Flash and Subq Savant,
+  `xhigh` on Nemotron Super VL, `high` on HY4 Flash). Set
+  `JANITOR_DEEP_THINKING=0` or `JANITOR_REASONING_VARIANT=off` to disable.
 - **Replies are adaptive.** `max_tokens` is a hard ceiling, not a target. A
   simple exchange can be 1-2 short paragraphs, a normal beat is usually 2-3
   paragraphs, and only a major scene (or an explicit request for detail) goes
@@ -156,8 +167,9 @@ option and needs no account.
   ceiling rather than a target.
 - Replies are adaptive: simple moments stay short, normal beats are 2-3
   paragraphs, and only major scenes run long.
-- Adult content is allowed by default (`JANITOR_NSFW_FILTER=0`). Set it to `1`
-  to block explicit content.
+- Adult content is fully allowed by default (`JANITOR_NSFW_FILTER=0`,
+  `JANITOR_DEEP_THINKING=1`, `JANITOR_REASONING_VARIANT=auto`). Set the filter
+  to `1` to block explicit content.
 
 ## Troubleshooting
 

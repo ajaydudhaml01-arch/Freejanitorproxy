@@ -85,24 +85,29 @@ streaming, retry, trimming or cleanup work. Use the entries above.
 plain OpenAI endpoint on `127.0.0.1:3100`.
 
 Why it exists: the free allowance is per chat session, and direct HTTP calls
-to the public inference endpoint are rejected. The adapter pairs with the
-local OpenCode service (desktop app or `opencode serve`) through the bundled
-CLI, creates a **fresh session per chat request** in a sandbox directory,
-calls the session generate route, and deletes the session afterwards. Quota
-failures are retried with another fresh session.
+to the public inference endpoint are rejected. The adapter starts a private
+`opencode serve` with an empty config home (or pairs with an external service
+when isolation is disabled), creates a **fresh session per chat request** in a
+sandbox directory, calls the session generate route, and deletes the session
+afterwards. Quota failures are retried with another fresh session. The empty
+config home keeps a personal global `AGENTS.md`, custom agents and plugins out
+of roleplay output.
 
 Two modes:
 
-- `serve` (default) - talks to the running OpenCode service on
-  `127.0.0.1:28894`, pairing via `opencode-cli.exe`.
+- `serve` (default) - starts a private isolated OpenCode server through the
+  bundled CLI; `OPENCODE_SERVE_ISOLATE_CONFIG=0` uses the running service on
+  `127.0.0.1:28894` with pairing instead.
 - `cli` - spawns `opencode run --format json` per request. This is the
   Termux/phone mode; nothing has to stay running besides the adapter.
 
 The prompt it builds is a novelist frame: the character card and settings,
-the conversation with role labels, writing-style rules, adaptive length
-guidance, and an adult (default) or SFW content policy. Refusal-shaped drafts
-and flinched drafts (fade-to-black or fully tame when the user was explicit)
-get one retry on the same model. `max_tokens` is a ceiling, never a target.
+the conversation with role labels, a private deep-thinking planning block,
+writing-style rules, adaptive length guidance, and a full adult (default) or
+SFW content policy. Refusal-shaped drafts and flinched drafts (fade-to-black,
+skipped or tame when the user or scene is explicit) get up to two retries on
+the same model. Each model is called with its deepest reasoning variant
+(`max`/`xhigh`/`high`). `max_tokens` is a ceiling, never a target.
 
 ## Honest limits
 

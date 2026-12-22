@@ -100,8 +100,10 @@ upstream key, `ALLOW_NO_KEY=1`, or a local adapter upstream.
 | `CHUB_KEY_1` … | - | Optional Chub keys for `mythomax` |
 
 Adapter-specific settings (`OPENCODE_MODE`, `OPENCODE_LOCAL_URL`,
-`OPENCODE_LOCAL_MODEL`, `OPENCODE_SESSION_AGENT`, `NSFW_FILTER`,
-`OPENCODE_REFUSAL_RETRY`, timeouts, attempts) are documented at the top of
+`OPENCODE_SERVE_ISOLATE_CONFIG`, `OPENCODE_LOCAL_MODEL`,
+`OPENCODE_SESSION_AGENT`, `NSFW_FILTER`, `OPENCODE_REFUSAL_RETRY`,
+`OPENCODE_REFUSAL_RETRIES`, `OPENCODE_DEEP_THINKING`,
+`OPENCODE_REASONING_VARIANT`, timeouts, attempts) are documented at the top of
 `scripts/opencode-local-adapter.mjs`.
 
 ## Verifying a deployment
