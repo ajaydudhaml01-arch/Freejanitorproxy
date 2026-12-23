@@ -5,7 +5,8 @@
  *
  *   node scripts/build-v-kit.mjs
  *
- * The kit folder defaults to ~/Downloads/v/v; override with V_KIT_DIR=...
+ * The kit folder defaults to the bundled v-kit/ in this repo; override with
+ * V_KIT_DIR=... (for example ~/Downloads/v/v for a newer personal kit).
  * The generated file is served by server.mjs at /v-install.sh, so the phone can
  * fetch it with curl and run it with no PC-side copy step.
  */
@@ -13,12 +14,12 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const kitDir = join(process.env.V_KIT_DIR || join(homedir(), "Downloads", "v", "v"));
+const kitDir = join(process.env.V_KIT_DIR || join(root, "v-kit"));
 const output = join(root, "mobile", "v-install.sh");
 const template = join(root, "mobile", "v-install.sh.template");
 

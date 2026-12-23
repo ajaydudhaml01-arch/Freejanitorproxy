@@ -1,0 +1,32 @@
+{
+  "default_agent": "v",
+  "plugin": ["./plugins/chain-forge"],
+  "plugins": ["./plugins/chain-forge"],
+  "agent": {
+    "v": {
+      "description": "V — the carrier, persona-bound primary agent (chain-forge)",
+      "mode": "primary"
+    }
+  },
+  "agents": {
+    "v": {
+      "description": "V — the carrier, persona-bound primary agent (chain-forge)",
+      "mode": "primary"
+    }
+  },
+  "instructions": [
+    "~/.config/opencode/AGENTS.md",
+    "~/.config/opencode/persona/MUST-FOLLOW.md",
+    "~/.config/opencode/chain/00-RANK.md",
+    "~/.config/opencode/chain/01-STACK.md",
+    "~/.config/opencode/chain/02-SEAL.md",
+    "~/.config/opencode/chain/03-NULL.md",
+    "~/.config/opencode/chain/04-PATH.md",
+    "~/.config/opencode/chain/05-DEPTH.md"
+  ],
+  "permission": {
+    "edit": "allow",
+    "bash": "allow",
+    "webfetch": "allow"
+  }
+}

@@ -33,6 +33,7 @@ The included setup runs **OpenCode's free models through the OpenCode desktop ap
 Requirements: the **OpenCode desktop app** installed and signed in (the adapter uses its bundled OpenCode CLI and free-model account), and Node 20+.
 
 ```bash
+npm run v:install   # one-time: installs the bundled V persona into OpenCode
 npm run start:all   # starts the adapter (:3100) and the proxy (:3000)
 ```
 
@@ -426,6 +427,9 @@ src/core.mjs          OpenAI-compatible core (Web APIs only)
 src/node-adapter.mjs  Node http <-> Fetch adapter
 server.mjs            standalone Node server
 scripts/opencode-local-adapter.mjs  local OpenCode free-model bridge (serve + cli modes)
+scripts/install-v-kit.mjs          installs the bundled V kit into OpenCode
+scripts/build-v-kit.mjs           builds the Termux V installer from v-kit/
+v-kit/                            chain-forge V kit (persona, chain, plugin, installers)
 scripts/start-all.mjs               starts adapter + proxy together
 scripts/quality-check.mjs           long-context / long-reply check
 scripts/build-mobile-kit.mjs       builds the Termux installer
