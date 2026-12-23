@@ -255,8 +255,10 @@ const CLI_FIRST_OUTPUT_MS = Math.max(
 const SANDBOX_DIR = join(tmpdir(), "opencode-janitor-sandbox");
 
 /**
- * Free OpenCode model ids that this adapter is allowed to call. Anything else
- * is mapped to the default, so Janitor can never reach a paid model.
+ * Bundled fallback list of free OpenCode model ids. The live list is read from
+ * `opencode models` (see listFreeModels) and this is only used when that call
+ * fails. Ids ending in "-free" are always accepted, and anything outside the
+ * free set is mapped to the default, so Janitor can never reach a paid model.
  */
 const FREE_MODELS = [
     "deepseek-v4.1-flash-free",
@@ -311,6 +313,54 @@ function findCli() {
     }
     return "opencode";
 }
+
+// The live free-model list is read from the CLI and cached briefly so every
+// /v1/models call does not spawn a process.
+const MODELS_CACHE_MS = 5 * 60 * 1000;
+let modelsCache = { at: 0, ids: null };
+
+function isFreeModelId(id) {
+    return FREE_MODELS.includes(id) || /-free$/.test(id);
+}
+
+/**
+ * Lists the free models the OpenCode account actually has right now:
+ * `opencode models` prints "provider/model" per line, and only the
+ * "opencode/" provider is the free Zen set. Retired ids disappear and new
+ * ones appear without editing this file. Falls back to FREE_MODELS when the
+ * CLI cannot answer.
+ */
+async function listFreeModels() {
+    if (modelsCache.ids && Date.now() - modelsCache.at < MODELS_CACHE_MS) {
+        return modelsCache.ids;
+    }
+
+    try {
+        const { stdout } = await execFileAsync(findCli(), ["models"], {
+            timeout: 30000,
+            windowsHide: true,
+            maxBuffer: 8 * 1024 * 1024,
+            env: cliEnv()
+        });
+
+        const ids = [...new Set(String(stdout)
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => line.startsWith("opencode/"))
+            .map((line) => line.slice("opencode/".length).split("#")[0].trim())
+            .filter(isFreeModelId))];
+
+        if (ids.length) {
+            modelsCache = { at: Date.now(), ids };
+            return ids;
+        }
+    } catch {
+        /* fall back to the bundled list */
+    }
+
+    return FREE_MODELS;
+}
+
 
 function jsonFromCli(raw) {
     const text = String(raw || "").replace(/^\uFEFF/, "");
@@ -951,7 +1001,7 @@ export function normalizeModel(requested) {
     if (!id) return DEFAULT_MODEL;
     id = id.replace(/^opencode\//, "").split("#")[0].trim();
     if (MODEL_ALIASES[id]) id = MODEL_ALIASES[id];
-    if (FREE_MODELS.includes(id)) return id;
+    if (isFreeModelId(id)) return id;
     // Generic OpenAI ids (gpt-4o, claude..., auto) all fall back to the default.
     return DEFAULT_MODEL;
 }
@@ -1518,10 +1568,11 @@ async function handleChat(request, response) {
     }
 }
 
-function handleModels(response) {
+async function handleModels(response) {
+    const ids = await listFreeModels();
     sendJson(response, 200, {
         object: "list",
-        data: FREE_MODELS.map((id) => ({
+        data: ids.map((id) => ({
             id,
             object: "model",
             created: 1700000000,
@@ -1564,7 +1615,7 @@ function main() {
         }
 
         if (request.method === "GET" && (url.pathname === "/v1/models" || url.pathname === "/models")) {
-            handleModels(response);
+            await handleModels(response);
             return;
         }
 
@@ -1589,7 +1640,7 @@ function main() {
             log(`OpenCode service: ${OC_URL}${DIRECT_PASSWORD ? " (password auth)" : ""}`);
         }
         log(`default model: ${DEFAULT_MODEL}`);
-        log(`free models: ${FREE_MODELS.length}`);
+        log(`free models: live from the OpenCode CLI (${FREE_MODELS.length} bundled fallback)`);
         log(`nsfw filter: ${NSFW_FILTER ? "on" : "off"}`);
         log(`refusal retry: ${REFUSAL_RETRY ? `on (same model, ${REFUSAL_RETRIES} retries)` : "off"}`);
         log(`deep thinking: ${DEEP_THINKING ? "on" : "off"} (reasoning variant: ${CONFIGURED_VARIANT})`);
